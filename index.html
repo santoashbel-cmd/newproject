@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Runner Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+        #gameCanvas {
+            border: 2px solid #333;
+            background-color: #87CEEB; /* Sky Blue */
+        }
+        .ui {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            pointer-events: none;
+        }
+        h1 { margin: 0; color: #333; }
+    </style>
+</head>
+<body>
+
+    <div class="ui">
+        <h1 id="scoreLabel">Score: 0</h1>
+        <p id="msg">Press SPACE to Jump!</p>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const scoreLabel = document.getElementById("scoreLabel");
+
+    // Game Settings
+    canvas.width = 800;
+    canvas.height = 400;
+    
+    let score = 0;
+    let gameActive = true;
+    let gameSpeed = 5;
+
+    // Player Object
+    const player = {
+        x: 50,
+        y: 330,
+        width: 40,
+        height: 40,
+        color: "#FF5733",
+        dy: 0,
+        jumpForce: 12,
+        gravity: 0.6,
+        grounded: false
+    };
+
+    // Obstacles
+    const obstacles = [];
+    function spawnObstacle() {
+        const height = 40 + Math.random() * 30;
+        obstacles.push({
+            x: canvas.width,
+            y: canvas.height - height - 30, // 30 is ground level offset
+            width: 30,
+            height: height,
+            color: "#333"
+        });
+    }
+
+    // Input Handling
+    window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+            if (player.grounded) {
+                player.dy = -player.jumpForce;
+                player.grounded = false;
+            }
+            if (!gameActive) {
+                resetGame();
+            }
+        }
+    });
+
+    function resetGame() {
+        score = 0;
+        obstacles.length = 0;
+        gameSpeed = 5;
+        gameActive = true;
+        document.getElementById("msg").innerText = "Press SPACE to Jump!";
+        requestAnimationFrame(update);
+    }
+
+    function update() {
+        if (!gameActive) return;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Ground
+        ctx.fillStyle = "#765c48";
+        ctx.fillRect(0, canvas.height - 30, canvas.width, 30);
+
+        // Player Physics
+        player.dy += player.gravity;
+        player.y += player.dy;
+
+        // Ground Collision
+        if (player.y + player.height > canvas.height - 30) {
+            player.y = canvas.height - 30 - player.height;
+            player.dy = 0;
+            player.grounded = true;
+        }
+
+        // Draw Player
+        ctx.fillStyle = player.color;
+        ctx.fillRect(player.x, player.y, player.width, player.height);
+
+        // Manage Obstacles
+        if (Math.random() < 0.015) spawnObstacle();
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            let o = obstacles[i];
+            o.x -= gameSpeed;
+
+            // Draw Obstacle
+            ctx.fillStyle = o.color;
+            ctx.fillRect(o.x, o.y, o.width, o.height);
+
+            // Collision Detection
+            if (
+                player.x < o.x + o.width &&
+                player.x + player.width > o.x &&
+                player.y < o.y + o.height &&
+                player.y + player.height > o.y
+            ) {
+                gameOver();
+            }
+
+            // Remove off-screen obstacles & Increase score
+            if (o.x + o.width < 0) {
+                obstacles.splice(i, 1);
+                score++;
+                scoreLabel.innerText = "Score: " + score;
+                gameSpeed += 0.1; // Make it harder slowly
+            }
+        }
+
+        requestAnimationFrame(update);
+    }
+
+    function gameOver() {
+        gameActive = false;
+        document.getElementById("msg").innerText = "GAME OVER! Press SPACE to Restart";
+    }
+
+    // Start the game loop
+    update();
+</script>
+</body>
+</html>
