@@ -1,169 +1,101 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Simple Runner Game</title>
+    <title>Subway Runner 2026</title>
     <style>
-        body {
-            margin: 0;
-            padding: 0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            background-color: #f0f0f0;
-            font-family: Arial, sans-serif;
-            overflow: hidden;
-        }
-        #gameCanvas {
-            border: 2px solid #333;
-            background-color: #87CEEB; /* Sky Blue */
-        }
-        .ui {
-            position: absolute;
-            top: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            text-align: center;
-            pointer-events: none;
-        }
-        h1 { margin: 0; color: #333; }
+        body { margin: 0; overflow: hidden; background: #222; font-family: sans-serif; }
+        #game-ui { position: absolute; top: 20px; left: 20px; color: white; font-size: 24px; text-shadow: 2px 2px black; }
+        #msg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: yellow; font-size: 40px; display: none; text-align: center; }
     </style>
 </head>
 <body>
-
-    <div class="ui">
-        <h1 id="scoreLabel">Score: 0</h1>
-        <p id="msg">Press SPACE to Jump!</p>
-    </div>
+    <div id="game-ui">Score: <span id="score">0</span></div>
+    <div id="msg">GAME OVER<br><span style="font-size:20px">Press Space to Restart</span></div>
     <canvas id="gameCanvas"></canvas>
 
 <script>
-    const canvas = document.getElementById("gameCanvas");
-    const ctx = canvas.getContext("2d");
-    const scoreLabel = document.getElementById("scoreLabel");
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
 
-    // Game Settings
-    canvas.width = 800;
-    canvas.height = 400;
-    
     let score = 0;
     let gameActive = true;
-    let gameSpeed = 5;
+    let speed = 7;
+    let playerLane = 1; // 0: Left, 1: Middle, 2: Right
+    const lanes = [canvas.width/2 - 100, canvas.width/2, canvas.width/2 + 100];
+    
+    let obstacles = [];
 
-    // Player Object
-    const player = {
-        x: 50,
-        y: 330,
-        width: 40,
-        height: 40,
-        color: "#FF5733",
-        dy: 0,
-        jumpForce: 12,
-        gravity: 0.6,
-        grounded: false
-    };
-
-    // Obstacles
-    const obstacles = [];
     function spawnObstacle() {
-        const height = 40 + Math.random() * 30;
-        obstacles.push({
-            x: canvas.width,
-            y: canvas.height - height - 30, // 30 is ground level offset
-            width: 30,
-            height: height,
-            color: "#333"
-        });
-    }
-
-    // Input Handling
-    window.addEventListener("keydown", (e) => {
-        if (e.code === "Space") {
-            if (player.grounded) {
-                player.dy = -player.jumpForce;
-                player.grounded = false;
-            }
-            if (!gameActive) {
-                resetGame();
-            }
-        }
-    });
-
-    function resetGame() {
-        score = 0;
-        obstacles.length = 0;
-        gameSpeed = 5;
-        gameActive = true;
-        document.getElementById("msg").innerText = "Press SPACE to Jump!";
-        requestAnimationFrame(update);
+        if (!gameActive) return;
+        const lane = Math.floor(Math.random() * 3);
+        obstacles.push({ x: lanes[lane], y: -50, w: 60, h: 80 });
+        setTimeout(spawnObstacle, Math.max(500, 1500 - (score * 10)));
     }
 
     function update() {
         if (!gameActive) return;
 
+        obstacles.forEach((obs, index) => {
+            obs.y += speed;
+            // Collision detection
+            if (obs.y + obs.h > canvas.height - 100 && obs.y < canvas.height - 20 && lanes[playerLane] === obs.x) {
+                gameActive = false;
+                document.getElementById('msg').style.display = 'block';
+            }
+            if (obs.y > canvas.height) {
+                obstacles.splice(index, 1);
+                score += 10;
+                document.getElementById('score').innerText = score;
+                speed += 0.1;
+            }
+        });
+    }
+
+    function draw() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        // Draw Ground
-        ctx.fillStyle = "#765c48";
-        ctx.fillRect(0, canvas.height - 30, canvas.width, 30);
+        // Draw Tracks
+        ctx.strokeStyle = "#555";
+        ctx.lineWidth = 5;
+        lanes.forEach(x => {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, canvas.height);
+            ctx.stroke();
+        });
 
-        // Player Physics
-        player.dy += player.gravity;
-        player.y += player.dy;
+        // Draw Player (The "Surfer")
+        ctx.fillStyle = "#00ff00";
+        ctx.fillRect(lanes[playerLane] - 25, canvas.height - 100, 50, 80);
 
-        // Ground Collision
-        if (player.y + player.height > canvas.height - 30) {
-            player.y = canvas.height - 30 - player.height;
-            player.dy = 0;
-            player.grounded = true;
-        }
+        // Draw Obstacles (The "Trains")
+        ctx.fillStyle = "#ff4444";
+        obstacles.forEach(obs => {
+            ctx.fillRect(obs.x - obs.w/2, obs.y, obs.w, obs.h);
+        });
 
-        // Draw Player
-        ctx.fillStyle = player.color;
-        ctx.fillRect(player.x, player.y, player.width, player.height);
-
-        // Manage Obstacles
-        if (Math.random() < 0.015) spawnObstacle();
-
-        for (let i = obstacles.length - 1; i >= 0; i--) {
-            let o = obstacles[i];
-            o.x -= gameSpeed;
-
-            // Draw Obstacle
-            ctx.fillStyle = o.color;
-            ctx.fillRect(o.x, o.y, o.width, o.height);
-
-            // Collision Detection
-            if (
-                player.x < o.x + o.width &&
-                player.x + player.width > o.x &&
-                player.y < o.y + o.height &&
-                player.y + player.height > o.y
-            ) {
-                gameOver();
-            }
-
-            // Remove off-screen obstacles & Increase score
-            if (o.x + o.width < 0) {
-                obstacles.splice(i, 1);
-                score++;
-                scoreLabel.innerText = "Score: " + score;
-                gameSpeed += 0.1; // Make it harder slowly
-            }
-        }
-
-        requestAnimationFrame(update);
+        update();
+        requestAnimationFrame(draw);
     }
 
-    function gameOver() {
-        gameActive = false;
-        document.getElementById("msg").innerText = "GAME OVER! Press SPACE to Restart";
-    }
+    window.addEventListener('keydown', (e) => {
+        if (e.key === "ArrowLeft" && playerLane > 0) playerLane--;
+        if (e.key === "ArrowRight" && playerLane < 2) playerLane++;
+        if (e.key === " " && !gameActive) {
+            score = 0;
+            speed = 7;
+            obstacles = [];
+            gameActive = true;
+            playerLane = 1;
+            document.getElementById('msg').style.display = 'none';
+            document.getElementById('score').innerText = "0";
+        }
+    });
 
-    // Start the game loop
-    update();
+    spawnObstacle();
+    draw();
 </script>
 </body>
 </html>
